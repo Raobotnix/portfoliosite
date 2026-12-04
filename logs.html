@@ -1,8 +1,10 @@
+
 <!DOCTYPE html>
 <html>
 <head>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Visitor Logs</title>
+
   <style>
     * {
       box-sizing: border-box;
@@ -75,11 +77,10 @@
       border-radius: 8px;
     }
 
-
     table {
       border-collapse: collapse;
       width: 100%;
-      min-width: 900px;
+      min-width: 1100px;
     }
 
     th, td {
@@ -88,12 +89,17 @@
       background-color: black;
       color: red;
       text-align: left;
+      overflow-wrap: anywhere;
+      max-width: 350px;
     }
 
     th {
       cursor: pointer;
       user-select: none;
       white-space: nowrap;
+      position: sticky;
+      top: 0;
+      background-color: black;
     }
 
     th:hover {
@@ -143,59 +149,99 @@
 
 <body>
   <div id="logs-card">
+
     <h1>Visitor Logs</h1>
 
     <div id="toolbar">
-      <input type="text" id="search" placeholder="Search logs...">
+      <input
+        type="text"
+        id="search"
+        placeholder="Search logs..."
+      >
+
       <span id="log-count">0 logs</span>
     </div>
 
     <div id="table-container">
       <table id="log-table">
+
         <thead>
           <tr>
-            <th data-column="0">ID</th>
-            <th data-column="1">IP</th>
-            <th data-column="2">Page</th>
-            <th data-column="3">Consent</th>
-            <th data-column="4">Time</th>
-            <th data-column="5">User Agent</th>
-            <th data-column="6">Referrer</th>
-            <th data-column="7">Language</th>
-            <th data-column="8">Device</th>
-            <th data-column ="9">Country</th>
+            <th data-column="id">ID</th>
+            <th data-column="ip">IP</th>
+            <th data-column="country">Country</th>
+            <th data-column="city">City</th>
+            <th data-column="page">Page</th>
+            <th data-column="consent">Consent</th>
+            <th data-column="time">Time</th>
+            <th data-column="userAgent">User Agent</th>
+            <th data-column="referrer">Referrer</th>
+            <th data-column="language">Language</th>
+            <th data-column="deviceType">Device</th>
           </tr>
         </thead>
 
         <tbody></tbody>
+
       </table>
     </div>
 
     <p id="msg"></p>
+
   </div>
 
   <script>
-    let logs = JSON.parse(sessionStorage.getItem("logsData") || "[]");
+    // Retrieve logs created by the previous script
+    let logs = [];
+
+    try {
+      logs = JSON.parse(
+        sessionStorage.getItem("logsData") || "[]"
+      );
+
+      if (!Array.isArray(logs)) {
+        logs = [];
+      }
+    } catch (error) {
+      console.error("Failed to read logs:", error);
+      logs = [];
+    }
+
     let filteredLogs = [...logs];
 
     let sortColumn = null;
     let sortDirection = 1;
+
+    const columns = [
+      "id",
+      "ip",
+      "country",
+      "city",
+      "page",
+      "consent",
+      "time",
+      "userAgent",
+      "referrer",
+      "language",
+      "deviceType"
+    ];
 
     const tbody = document.querySelector("#log-table tbody");
     const search = document.getElementById("search");
     const logCount = document.getElementById("log-count");
     const msg = document.getElementById("msg");
 
+    // Display logs
     function displayLogs() {
       tbody.innerHTML = "";
 
       filteredLogs.forEach(row => {
         const tr = document.createElement("tr");
 
-        Object.values(row).forEach(val => {
+        columns.forEach(column => {
           const td = document.createElement("td");
 
-          td.textContent = val ?? "";
+          td.textContent = row[column] ?? "";
 
           tr.appendChild(td);
         });
@@ -208,6 +254,7 @@
         (filteredLogs.length === 1 ? " log" : " logs");
     }
 
+    // Sort logs
     function sortLogs(column) {
       if (sortColumn === column) {
         sortDirection *= -1;
@@ -217,57 +264,76 @@
       }
 
       filteredLogs.sort((a, b) => {
-        const valuesA = Object.values(a);
-        const valuesB = Object.values(b);
-
         const valueA = String(
-          valuesA[column] ?? ""
+          a[column] ?? ""
         ).toLowerCase();
 
         const valueB = String(
-          valuesB[column] ?? ""
+          b[column] ?? ""
         ).toLowerCase();
 
-        return (
-          valueA.localeCompare(
+        return valueA.localeCompare(
+          valueB,
+          undefined,
+          {
+            numeric: true,
+            sensitivity: "base"
+          }
+        ) * sortDirection;
+      });
+
+      displayLogs();
+    }
+
+    // Attach sorting to headers
+    document.querySelectorAll("#log-table th").forEach(th => {
+      th.onclick = () => {
+        sortLogs(th.dataset.column);
+      };
+    });
+
+    // Search logs
+    search.oninput = () => {
+      const query = search.value.toLowerCase();
+
+      filteredLogs = logs.filter(row =>
+        columns.some(column =>
+          String(row[column] ?? "")
+            .toLowerCase()
+            .includes(query)
+        )
+      );
+
+      // Reapply sorting after searching
+      if (sortColumn) {
+        filteredLogs.sort((a, b) => {
+          const valueA = String(
+            a[sortColumn] ?? ""
+          ).toLowerCase();
+
+          const valueB = String(
+            b[sortColumn] ?? ""
+          ).toLowerCase();
+
+          return valueA.localeCompare(
             valueB,
             undefined,
             {
               numeric: true,
               sensitivity: "base"
             }
-          ) * sortDirection
-        );
-      });
-
-      displayLogs();
-    }
-
-    document.querySelectorAll("th").forEach(th => {
-      th.onclick = () => {
-        sortLogs(Number(th.dataset.column));
-      };
-    });
-
-    search.oninput = () => {
-      const query = search.value.toLowerCase();
-
-      filteredLogs = logs.filter(row =>
-        Object.values(row).some(value =>
-          String(value ?? "")
-            .toLowerCase()
-            .includes(query)
-        )
-      );
+          ) * sortDirection;
+        });
+      }
 
       displayLogs();
     };
 
+    // Load logs
     function loadLogs() {
       if (!logs.length) {
-        document.getElementById("logs-card").innerHTML =
-          "<h2>Unauthorized or session expired</h2>";
-
+        msg.textContent = "No logs available or session expired.";
+        displayLogs();
         return;
       }
 
@@ -276,5 +342,6 @@
 
     loadLogs();
   </script>
+
 </body>
 </html>
