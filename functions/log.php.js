@@ -5,52 +5,68 @@ export async function onRequest(context) {
     }
 
     const data = await context.request.json();
+
     const ip = context.request.headers.get("CF-Connecting-IP") || "unknown";
     const time = new Date().toISOString();
     const userAgent = context.request.headers.get("user-agent") || "unknown";
     const referrer = context.request.headers.get("referer") || "unknown";
     const language = context.request.headers.get("accept-language") || "unknown";
-    let continent = "unknown";
+
+    let country = "unknown";
     let city = "unknown";
+
     try {
       const response = await fetch(
         `https://ip.hackclub.com/ip/${encodeURIComponent(ip)}`
       );
+
       if (response.ok) {
         const geolocation = await response.json();
-        continent = geolocation.continent_name || "unknown";
+        country = geolocation.country_name || "unknown";
         city = geolocation.city_name || "unknown";
       }
     } catch (error) {
       console.error("Geolocation failed:", error);
     }
-    // parse basic device info from userAgent
-    let deviceType = "unknown";
-    if (/mobile/i.test(userAgent)) deviceType = "mobile";
-    else if (/tablet/i.test(userAgent)) deviceType = "tablet";
-    else deviceType = "desktop";
 
-    await context.env.DB.prepare(
-      `INSERT INTO logs 
-      (ip, continent, city, page, consent, time, userAgent, referrer, language, deviceType)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-    )
+    let deviceType = "desktop";
+
+    if (/tablet/i.test(userAgent)) {
+      deviceType = "tablet";
+    } else if (/mobile/i.test(userAgent)) {
+      deviceType = "mobile";
+    }
+
+    await context.env.DB.prepare(`
+      INSERT INTO logs
+      (ip, country, city, page, consent, time, userAgent, referrer, language, deviceType)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
     .bind(
       ip,
+      country,
+      city,
       data.page,
       data.consent,
       time,
       userAgent,
       referrer,
       language,
-      deviceType,
-      continent,
-      city
+      deviceType
     )
     .run();
 
-    return new Response(JSON.stringify({ status: "saved" }), { headers: { "Content-Type": "application/json" } });
+    return new Response(
+      JSON.stringify({ status: "saved" }),
+      {
+        headers: { "Content-Type": "application/json" }
+      }
+    );
+
   } catch (err) {
-    return new Response(JSON.stringify({ error: err.message }), { status: 500 });
+    return new Response(
+      JSON.stringify({ error: err.message }),
+      { status: 500 }
+    );
   }
 }
