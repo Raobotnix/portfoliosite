@@ -14,7 +14,7 @@ export async function onRequest(context) {
 
     // Fetch logs from D1
     const result = await context.env.DB.prepare(
-      `SELECT id, ip, page, consent, time, userAgent, referrer, language, deviceType
+      `SELECT id, ip, page, country, city, consent, time, userAgent, referrer, language, deviceType
        FROM logs ORDER BY time DESC LIMIT 1000`
     ).all();
 
