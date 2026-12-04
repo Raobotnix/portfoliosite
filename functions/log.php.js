@@ -14,7 +14,7 @@ export async function onRequest(context) {
     let city = "unknown";
     try {
       const response = await fetch(
-        `https://ip.hackclub.com/${encodeURIComponent(ip)}`
+        `https://ip.hackclub.com/ip/${encodeURIComponent(ip)}`
       );
       if (response.ok) {
         const geolocation = await response.json();
